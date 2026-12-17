@@ -11,7 +11,7 @@
 import {
   SINGLE_STAGE_LABELS,
   TEAM_STAGE_LABELS,
-  formatPlace,
+  formatStanding,
   type RiderRow,
   type SortDirection,
   type SortValue,
@@ -70,8 +70,11 @@ const NOT_RIDDEN: Cell = { kind: "blank", reason: "did not ride" };
 const stageCell = (cell: StageCell, missing: string): Cell =>
   cell === undefined ? NOT_RIDDEN : cell === null ? { kind: "dash", reason: missing } : value(cell);
 
-const placeCell = (place: 1 | 2 | 3 | null): Cell =>
-  place === null ? { kind: "blank", reason: "no place" } : value(formatPlace(place)!);
+/* A medal for the podium, otherwise the shared rank ("Tied 4th"). */
+const placeCell = (row: Parameters<typeof formatStanding>[0]): Cell => {
+  const text = formatStanding(row);
+  return text === null ? NOT_RIDDEN : value(text);
+};
 
 /* ---------- riders ---------- */
 
@@ -183,8 +186,8 @@ export const RIDER_COLUMNS: readonly StatColumn<RiderRow>[] = [
     group: "result",
     numeric: true,
     firstDirection: "ascending",
-    sortValue: (row) => row.place,
-    cell: (row) => placeCell(row.place),
+    sortValue: (row) => (row.reachedIndex >= 0 ? row.rank : null),
+    cell: (row) => placeCell(row),
   },
 ];
 
@@ -229,7 +232,7 @@ export const TEAM_COLUMNS: readonly StatColumn<TeamRow>[] = [
     group: "result",
     numeric: true,
     firstDirection: "ascending",
-    sortValue: (row) => row.place,
-    cell: (row) => placeCell(row.place),
+    sortValue: (row) => (row.reachedIndex >= 0 ? row.rank : null),
+    cell: (row) => placeCell(row),
   },
 ];
