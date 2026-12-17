@@ -49,7 +49,12 @@ export interface RiderRow {
   /* Index of `reached` in SINGLE_STAGES, -1 when the rider rode nothing. */
   reachedIndex: number;
   place: 1 | 2 | 3 | null;
+  /* The place, shared by riders level on it (4, 4, 4, 7). */
   rank: number;
+  /* The row's own number in rank order (4, 5, 6, 7): never shared. */
+  position: number;
+  /* True when another row has the same rank. */
+  tied: boolean;
 }
 
 export interface TeamRow {
@@ -65,7 +70,12 @@ export interface TeamRow {
   reachedIndex: number;
   place: 1 | 2 | 3 | null;
   rank: number;
+  position: number;
+  tied: boolean;
 }
+
+/* Set by the ranking, not by a row's own numbers. */
+type RankFields = "rank" | "position" | "tied";
 
 export const FULL_HOUSE = 16;
 
@@ -144,7 +154,7 @@ export function stateOf(location: string | null): string | null {
 
 const rate = (count: number, of: number) => (of > 0 ? count / of : null);
 
-export function riderNumbers(rider: StatRider): Omit<RiderRow, "rank"> {
+export function riderNumbers(rider: StatRider): Omit<RiderRow, RankFields> {
   let carries = 0;
   let strikes = 0;
   let misses = 0;
@@ -201,20 +211,15 @@ export function riderNumbers(rider: StatRider): Omit<RiderRow, "rank"> {
 
 const placeKey = (place: 1 | 2 | 3 | null) => place ?? 4;
 
-/* Rank order without the name: the parts that decide a rank number. */
-function riderRankParts(row: Omit<RiderRow, "rank">): number[] {
-  const reachedPoints = row.reached ? (row.stages[row.reached] ?? 0) : 0;
-  return [
-    placeKey(row.place),
-    -row.reachedIndex,
-    -reachedPoints,
-    -row.points,
-    -(row.carryRate ?? -1),
-  ];
+/* Rank order without the name: the parts that decide a rank number. After
+   the podium, riders who went out in the same round on the same total share
+   a place (1, 2, 3, 4, 4, 4, 7). */
+function riderRankParts(row: Omit<RiderRow, RankFields>): number[] {
+  return [placeKey(row.place), -row.reachedIndex, -row.points];
 }
 
 /* No running total here: teams were placed on each round's result. */
-function teamRankParts(row: Omit<TeamRow, "rank">): number[] {
+function teamRankParts(row: Omit<TeamRow, RankFields>): number[] {
   const reachedPoints = row.reached ? (row.stages[row.reached] ?? 0) : 0;
   return [placeKey(row.place), -row.reachedIndex, -reachedPoints];
 }
@@ -230,11 +235,12 @@ export const compareNames = (a: string, b: string) =>
   a.localeCompare(b, "en", { sensitivity: "base" });
 
 /* Sorts into rank order and gives each row its rank. Rows level on every
-   rank part share a number (1, 2, 2, 4); the name only orders them. */
+   rank part share a number (1, 2, 2, 4) and are marked tied; the name only
+   orders them. Each row also gets its own position (1, 2, 3, 4). */
 function assignRanks<T extends { name: string; id: string }>(
   rows: T[],
   parts: (row: T) => number[]
-): (T & { rank: number })[] {
+): (T & { rank: number; position: number; tied: boolean })[] {
   const keyed = rows.map((row) => ({ row, key: parts(row) }));
   keyed.sort(
     (a, b) =>
@@ -242,10 +248,13 @@ function assignRanks<T extends { name: string; id: string }>(
   );
 
   let rank = 0;
-  return keyed.map((entry, index) => {
+  const ranked = keyed.map((entry, index) => {
     if (index === 0 || compareParts(keyed[index - 1].key, entry.key) !== 0) rank = index + 1;
-    return { ...entry.row, rank };
+    return { ...entry.row, rank, position: index + 1 };
   });
+  const sharing = new Map<number, number>();
+  for (const row of ranked) sharing.set(row.rank, (sharing.get(row.rank) ?? 0) + 1);
+  return ranked.map((row) => ({ ...row, tied: (sharing.get(row.rank) ?? 0) > 1 }));
 }
 
 /* All riders in rank order, each with a rank. */
@@ -255,7 +264,7 @@ export function riderRows(season: Pick<SeasonStats, "riders">): RiderRow[] {
 
 /* ---------- teams ---------- */
 
-export function teamNumbers(team: StatTeam): Omit<TeamRow, "rank"> {
+export function teamNumbers(team: StatTeam): Omit<TeamRow, RankFields> {
   let fullHouses = 0;
   let reachedIndex = -1;
   const stages = Object.fromEntries(TEAM_STAGES.map((stage) => [stage, undefined])) as Record<
@@ -422,6 +431,26 @@ export const formatDecimal = (value: number | null, places: number) =>
 
 export const formatPlace = (place: 1 | 2 | 3 | null) =>
   place === null ? null : (["1st", "2nd", "3rd"] as const)[place - 1];
+
+/* 1 -> "1st", 4 -> "4th", 11 -> "11th", 22 -> "22nd". */
+export function ordinal(n: number): string {
+  const teen = n % 100 >= 11 && n % 100 <= 13;
+  const suffix = teen ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th");
+  return `${n}${suffix}`;
+}
+
+/* Where a row finished, in words: a medal place ("1st"), or the shared rank
+   below the podium ("Tied 4th", "16th"). Null for one who rode nothing. */
+export function formatStanding(row: {
+  place: 1 | 2 | 3 | null;
+  rank: number;
+  tied?: boolean;
+  reachedIndex: number;
+}): string | null {
+  if (row.place !== null) return formatPlace(row.place);
+  if (row.reachedIndex < 0) return null;
+  return `${row.tied ? "Tied " : ""}${ordinal(row.rank)}`;
+}
 
 /* "2026-11-11" -> "11 November 2026". Unreadable dates come back as given. */
 export function formatDate(iso: string): string {

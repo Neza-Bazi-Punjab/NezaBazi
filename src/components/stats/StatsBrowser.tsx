@@ -18,6 +18,7 @@ import {
   TEAM_STAGE_LABELS,
   clampPage,
   formatPlace,
+  formatStanding,
   matchesSearch,
   pageCount,
   riderSearchFields,
@@ -169,6 +170,8 @@ function Browser<
     id: string;
     name: string;
     rank: number;
+    position: number;
+    tied: boolean;
     reachedIndex: number;
     place: 1 | 2 | 3 | null;
     state?: string | null;
@@ -218,10 +221,10 @@ function Browser<
   );
 
   const sortValue = useMemo((): ((row: T) => SortValue) => {
-    if (sort.key === "rank") return (row) => row.rank;
+    if (sort.key === "rank") return (row) => row.position;
     if (sort.key === "name") return (row) => row.name;
     const column = config.columns.find((candidate) => candidate.id === sort.key);
-    return column ? column.sortValue : (row) => row.rank;
+    return column ? column.sortValue : (row) => row.position;
   }, [sort.key, config.columns]);
 
   const sorted = useMemo(
@@ -461,7 +464,7 @@ function Browser<
               };
               return (
                 <tr key={row.id} className={`${t.row} ${rowIndex % 2 === 1 ? t.alt : ""}`} onClick={openCard}>
-                  <td className={t.rk}>{row.rank}</td>
+                  <td className={t.rk}>{row.position}</td>
                   <th scope="row" className={t.nm}>
                     <button
                       type="button"
@@ -476,10 +479,16 @@ function Browser<
                       <span aria-hidden>›</span>
                     </button>
                     <b>{row.name}</b>
-                    {row.place && (
+                    {row.place ? (
                       <span aria-hidden className={t.won}>
                         <span className={`${t.med} ${MEDAL[row.place]}`}>{formatPlace(row.place)}</span>
                       </span>
+                    ) : (
+                      row.tied && (
+                        <span aria-hidden className={`${t.won} ${t.tie}`}>
+                          {formatStanding(row)}
+                        </span>
+                      )
                     )}
                     <small>{subline}</small>
                   </th>
@@ -540,7 +549,7 @@ function Browser<
             <p className={t.sheetSub}>{config.subline(openRow)}</p>
             <p className={t.sheetRes}>
               {openRow.place && <span className={`${t.med} ${MEDAL[openRow.place]}`}>{formatPlace(openRow.place)}</span>}
-              {[valueOf(openRow, "reached"), valueOf(openRow, "points") && `${valueOf(openRow, "points")} points`]
+              {[!openRow.place && formatStanding(openRow), valueOf(openRow, "reached"), valueOf(openRow, "points") && `${valueOf(openRow, "points")} points`]
                 .filter(Boolean)
                 .join(" · ")}
             </p>

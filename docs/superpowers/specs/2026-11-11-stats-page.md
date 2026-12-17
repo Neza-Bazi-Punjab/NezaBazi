@@ -90,8 +90,9 @@ the table says places are won in the last ride and not on total points
 | Place | 1st, 2nd, 3rd where set |
 
 Rank (the default order): placed riders first (1, 2, 3); then by the furthest
-stage reached; then by points in that stage; then total points; then carry %;
-then name. Riders level on all of those share a rank number.
+stage reached; then total points; then name. Riders who went out in the same
+stage on the same total share a rank number (4, 4, 4, 7), so the three who
+lost the 2026 3rd place ride-off on 10 points are all 4th.
 
 ### Team numbers
 
