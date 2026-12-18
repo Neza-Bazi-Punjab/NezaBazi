@@ -107,7 +107,7 @@ const riderConfig: ViewConfig<RiderRow> = {
     "stage-final": 80,
     points: 68,
     reached: 150,
-    place: 84,
+    place: 112,
   },
   nameMin: 250,
   searchFields: riderSearchFields,
@@ -137,7 +137,7 @@ const teamConfig: ViewConfig<TeamRow> = {
     "stage-final1": 92,
     "stage-final2": 112,
     reached: 150,
-    place: 90,
+    place: 112,
   },
   nameMin: 380,
   searchFields: teamSearchFields,
@@ -165,6 +165,20 @@ type SortKey = "rank" | "name" | string;
 
 const MEDAL = { 1: shared.gold, 2: shared.silver, 3: shared.bronzem } as const;
 
+/* Where a row finished, as a badge: a medal for the podium, otherwise a
+   wider plain badge ("Tied 4th", "16th"). Each run of equal places keeps one
+   shade and the next run takes the other, so a tie reads as one block. */
+function PlaceBadge({
+  row,
+}: {
+  row: { place: 1 | 2 | 3 | null; rank: number; tied: boolean; group: number; reachedIndex: number };
+}) {
+  if (row.place) return <span className={`${t.med} ${MEDAL[row.place]}`}>{formatPlace(row.place)}</span>;
+  const text = formatStanding(row);
+  if (!text) return null;
+  return <span className={`${t.med} ${t.pl} ${row.group % 2 === 0 ? t.plA : t.plB}`}>{text}</span>;
+}
+
 function Browser<
   T extends {
     id: string;
@@ -172,6 +186,7 @@ function Browser<
     rank: number;
     position: number;
     tied: boolean;
+    group: number;
     reachedIndex: number;
     place: 1 | 2 | 3 | null;
     state?: string | null;
@@ -479,16 +494,10 @@ function Browser<
                       <span aria-hidden>›</span>
                     </button>
                     <b>{row.name}</b>
-                    {row.place ? (
+                    {formatStanding(row) && (
                       <span aria-hidden className={t.won}>
-                        <span className={`${t.med} ${MEDAL[row.place]}`}>{formatPlace(row.place)}</span>
+                        <PlaceBadge row={row} />
                       </span>
-                    ) : (
-                      row.tied && (
-                        <span aria-hidden className={`${t.won} ${t.tie}`}>
-                          {formatStanding(row)}
-                        </span>
-                      )
                     )}
                     <small>{subline}</small>
                   </th>
@@ -505,8 +514,8 @@ function Browser<
                           cell.kind === "dash" && t.dash
                         )}
                       >
-                        {column.id === "place" && row.place ? (
-                          <span className={`${t.med} ${MEDAL[row.place]}`}>{cell.kind === "value" ? cell.text : ""}</span>
+                        {column.id === "place" && cell.kind === "value" ? (
+                          <PlaceBadge row={row} />
                         ) : (
                           <CellView cell={cell} />
                         )}
@@ -548,8 +557,8 @@ function Browser<
             <h3 id={`${uid}-sheet`}>{openRow.name}</h3>
             <p className={t.sheetSub}>{config.subline(openRow)}</p>
             <p className={t.sheetRes}>
-              {openRow.place && <span className={`${t.med} ${MEDAL[openRow.place]}`}>{formatPlace(openRow.place)}</span>}
-              {[!openRow.place && formatStanding(openRow), valueOf(openRow, "reached"), valueOf(openRow, "points") && `${valueOf(openRow, "points")} points`]
+              <PlaceBadge row={openRow} />
+              {[valueOf(openRow, "reached"), valueOf(openRow, "points") && `${valueOf(openRow, "points")} points`]
                 .filter(Boolean)
                 .join(" · ")}
             </p>
