@@ -115,10 +115,10 @@ test("a rider with no known result has no rates, shown as dashes not zeros", () 
   assert.equal(row.carryRate, null);
   assert.equal(row.hitRate, null);
   for (const id of ["points", "stage-qualification"]) {
-    const cell = column<(typeof RIDER_COLUMNS)[number]>(RIDER_COLUMNS, id).cell({ ...row, rank: 1, position: 1, tied: false });
+    const cell = column<(typeof RIDER_COLUMNS)[number]>(RIDER_COLUMNS, id).cell({ ...row, rank: 1, position: 1, tied: false, group: 0 });
     assert.equal(cell.kind, "dash", `${id} is a dash`);
   }
-  const final = column<(typeof RIDER_COLUMNS)[number]>(RIDER_COLUMNS, "stage-final").cell({ ...row, rank: 1, position: 1, tied: false });
+  const final = column<(typeof RIDER_COLUMNS)[number]>(RIDER_COLUMNS, "stage-final").cell({ ...row, rank: 1, position: 1, tied: false, group: 0 });
   assert.equal(final.kind, "blank", "a stage not ridden is blank");
 });
 
@@ -236,13 +236,13 @@ test("each row has its own number on the left, and the Place column says Tied fo
   const place = (row: (typeof rows)[number]) =>
     column<(typeof RIDER_COLUMNS)[number]>(RIDER_COLUMNS, "place").cell(row);
   assert.deepEqual(
-    rows.map((row) => [row.position, row.rank, row.tied, row.id]),
+    rows.map((row) => [row.position, row.rank, row.tied, row.group, row.id]),
     [
-      [1, 1, false, "first"],
-      [2, 2, true, "alpha"],
-      [3, 2, true, "bravo"],
-      [4, 4, false, "solo"],
-      [5, 5, false, "none"],
+      [1, 1, false, 0, "first"],
+      [2, 2, true, 1, "alpha"],
+      [3, 2, true, 1, "bravo"],
+      [4, 4, false, 2, "solo"],
+      [5, 5, false, 3, "none"],
     ]
   );
   assert.deepEqual(
@@ -278,13 +278,13 @@ test("a team ride with no recorded total counts as a ride, not toward the full h
   const none = teamNumbers(team("n", [["round1", null]]));
   assert.equal(none.rides, 1);
   assert.equal(none.fullHouses, 0);
-  const cell = column<(typeof TEAM_COLUMNS)[number]>(TEAM_COLUMNS, "stage-round1").cell({ ...none, rank: 1, position: 1, tied: false });
+  const cell = column<(typeof TEAM_COLUMNS)[number]>(TEAM_COLUMNS, "stage-round1").cell({ ...none, rank: 1, position: 1, tied: false, group: 0 });
   assert.equal(cell.kind, "dash");
 });
 
 test("team ride status: Scratched, Out, or a dash when no reason is given", () => {
   const roundCell = (row: StatTeam, stage: TeamStage) =>
-    column<(typeof TEAM_COLUMNS)[number]>(TEAM_COLUMNS, `stage-${stage}`).cell({ ...teamNumbers(row), rank: 1, position: 1, tied: false });
+    column<(typeof TEAM_COLUMNS)[number]>(TEAM_COLUMNS, `stage-${stage}`).cell({ ...teamNumbers(row), rank: 1, position: 1, tied: false, group: 0 });
 
   const scratched = team("s", [["round1", null, "scratched"]]);
   assert.deepEqual(teamNumbers(scratched).statuses, { round1: "scratched" });
@@ -364,6 +364,7 @@ test("round names say what each round was; short headings keep the full name for
     rank: 1,
     position: 1,
     tied: false,
+    group: 0,
   });
   assert.deepEqual(reached, { kind: "value", text: "Final" });
   const rodeOff = column<(typeof RIDER_COLUMNS)[number]>(RIDER_COLUMNS, "reached").cell({
@@ -371,6 +372,7 @@ test("round names say what each round was; short headings keep the full name for
     rank: 1,
     position: 1,
     tied: false,
+    group: 0,
   });
   assert.deepEqual(rodeOff, { kind: "value", text: "3rd place ride-off" });
   const teamReached = column<(typeof TEAM_COLUMNS)[number]>(TEAM_COLUMNS, "reached").cell({
@@ -378,6 +380,7 @@ test("round names say what each round was; short headings keep the full name for
     rank: 1,
     position: 1,
     tied: false,
+    group: 0,
   });
   assert.deepEqual(teamReached, { kind: "value", text: "Final tie-break" });
 });

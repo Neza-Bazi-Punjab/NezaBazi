@@ -55,6 +55,10 @@ export interface RiderRow {
   position: number;
   /* True when another row has the same rank. */
   tied: boolean;
+  /* Which run of equal ranks the row is in, counting from 0 at the top
+     (1st = 0, 2nd = 1, the three tied 4th = 3, the tied 7th = 4). The page
+     shades the place badges by it, so each group keeps one colour. */
+  group: number;
 }
 
 export interface TeamRow {
@@ -72,10 +76,11 @@ export interface TeamRow {
   rank: number;
   position: number;
   tied: boolean;
+  group: number;
 }
 
 /* Set by the ranking, not by a row's own numbers. */
-type RankFields = "rank" | "position" | "tied";
+type RankFields = "rank" | "position" | "tied" | "group";
 
 export const FULL_HOUSE = 16;
 
@@ -240,7 +245,7 @@ export const compareNames = (a: string, b: string) =>
 function assignRanks<T extends { name: string; id: string }>(
   rows: T[],
   parts: (row: T) => number[]
-): (T & { rank: number; position: number; tied: boolean })[] {
+): (T & { rank: number; position: number; tied: boolean; group: number })[] {
   const keyed = rows.map((row) => ({ row, key: parts(row) }));
   keyed.sort(
     (a, b) =>
@@ -248,9 +253,13 @@ function assignRanks<T extends { name: string; id: string }>(
   );
 
   let rank = 0;
+  let group = -1;
   const ranked = keyed.map((entry, index) => {
-    if (index === 0 || compareParts(keyed[index - 1].key, entry.key) !== 0) rank = index + 1;
-    return { ...entry.row, rank, position: index + 1 };
+    if (index === 0 || compareParts(keyed[index - 1].key, entry.key) !== 0) {
+      rank = index + 1;
+      group += 1;
+    }
+    return { ...entry.row, rank, position: index + 1, group };
   });
   const sharing = new Map<number, number>();
   for (const row of ranked) sharing.set(row.rank, (sharing.get(row.rank) ?? 0) + 1);
